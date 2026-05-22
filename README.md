@@ -144,13 +144,19 @@ TencentAdAlgorithmComp2026/
 │   ├── deploy_example/           ★ 平台官方 baseline (PCVRHyFormer + RankMixer)
 │   ├── deploy_v1/                第 1 版 (DIN+DCN 简化) — 云端 AUC=0.5 + 评估 Failed
 │   ├── deploy_v3/                中间版 (含 infer.py，但 model 架构与 evaluation 不兼容)
-│   ├── deploy_v4/                ★ 当前主力版本 (PCVRHyFormer + warmup-cosine + 优化超参)
+│   ├── deploy_v4/                修复版 (PCVRHyFormer + warmup-cosine) — 云端 AUC=0.797519
+│   ├── deploy_v5/                ★ 激进版 (ESMM 双塔 + d=128 + 长序列，目标 ≥ 0.83)
 │   └── deploy_vx/                空（已清理）
 │
-├── evaluation/                   ★ 评估侧代码（云端评估上传，平台官方模板，无需修改）
-│   ├── infer.py                  main() 入口，from model import PCVRHyFormer
-│   ├── model.py                  PCVRHyFormer (= deploy_example/model.py 完全一致)
-│   └── dataset.py                PCVRParquetDataset (= deploy_example/dataset.py)
+├── evaluation/                   ★ 评估侧代码 v4 配套（PCVRHyFormer 单 head，无 ESMM）
+│   ├── infer.py                  main() 入口
+│   ├── model.py                  与 deploy_v4/model.py 字节一致
+│   └── dataset.py                与 deploy_v4/dataset.py 字节一致
+│
+├── evaluation_v5/                ★ 评估侧代码 v5 配套（PCVRHyFormer + ESMM 双塔）
+│   ├── infer.py                  main() 入口，_FALLBACK_MODEL_CFG 含 enable_esmm=True
+│   ├── model.py                  与 deploy_v5/model.py 字节一致（含 ctr_clsfier）
+│   └── dataset.py                与 deploy_v5/dataset.py 字节一致（含 ctr_label）
 │
 ├── src/                          本地实验代码（不上云）
 │   ├── baseline_cvr.py           最早 baseline
