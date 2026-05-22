@@ -38,7 +38,7 @@
 **训练与评估是两阶段独立提交**，互相之间通过 ckpt 目录传递权重。
 
 ```
-[训练任务]  上传 deploys/deploy_v?/  → 平台执行 run.sh → 输出到 TRAIN_CKPT_PATH/global_step*.best_model/
+[训练任务]  上传 deploys/deploy_v?/  → 平台执行 run.sh → 输出到 TRAIN_CKPT_PATH/global_step*.best_model/  （deploys/deploy_example是官方示例）
                                                                  ↓
                                               [发布模型] = 把这个目录注册为可评估 model
                                                                  ↓
@@ -144,6 +144,7 @@ TencentAdAlgorithmComp2026/
 │   ├── deploy_example/           ★ 平台官方 baseline (PCVRHyFormer + RankMixer)
 │   ├── deploy_v1/                第 1 版 (DIN+DCN 简化) — 云端 AUC=0.5 + 评估 Failed
 │   ├── deploy_v3/                中间版 (含 infer.py，但 model 架构与 evaluation 不兼容)
+│   ├── deploy_v4/                ★ 当前主力版本 (PCVRHyFormer + warmup-cosine + 优化超参)
 │   └── deploy_vx/                空（已清理）
 │
 ├── evaluation/                   ★ 评估侧代码（云端评估上传，平台官方模板，无需修改）
