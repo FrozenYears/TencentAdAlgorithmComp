@@ -1639,13 +1639,11 @@ class PCVRHyFormer(nn.Module):
 
         ns_parts = [user_ns]
         if self.has_user_dense:
-            user_dense = torch.nan_to_num(inputs.user_dense_feats, nan=0.0, posinf=0.0, neginf=0.0)
-            user_dense_tok = F.silu(self.user_dense_proj(user_dense)).unsqueeze(1)  # (B, 1, D)
+            user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)  # (B, 1, D)
             ns_parts.append(user_dense_tok)
         ns_parts.append(item_ns)
         if self.has_item_dense:
-            item_dense = torch.nan_to_num(inputs.item_dense_feats, nan=0.0, posinf=0.0, neginf=0.0)
-            item_dense_tok = F.silu(self.item_dense_proj(item_dense)).unsqueeze(1)  # (B, 1, D)
+            item_dense_tok = F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1)  # (B, 1, D)
             ns_parts.append(item_dense_tok)
 
         ns_tokens = torch.cat(ns_parts, dim=1)  # (B, num_ns, D)
@@ -1684,13 +1682,11 @@ class PCVRHyFormer(nn.Module):
 
         ns_parts = [user_ns]
         if self.has_user_dense:
-            user_dense = torch.nan_to_num(inputs.user_dense_feats, nan=0.0, posinf=0.0, neginf=0.0)
-            user_dense_tok = F.silu(self.user_dense_proj(user_dense)).unsqueeze(1)
+            user_dense_tok = F.silu(self.user_dense_proj(inputs.user_dense_feats)).unsqueeze(1)
             ns_parts.append(user_dense_tok)
         ns_parts.append(item_ns)
         if self.has_item_dense:
-            item_dense = torch.nan_to_num(inputs.item_dense_feats, nan=0.0, posinf=0.0, neginf=0.0)
-            item_dense_tok = F.silu(self.item_dense_proj(item_dense)).unsqueeze(1)
+            item_dense_tok = F.silu(self.item_dense_proj(inputs.item_dense_feats)).unsqueeze(1)
             ns_parts.append(item_dense_tok)
 
         ns_tokens = torch.cat(ns_parts, dim=1)

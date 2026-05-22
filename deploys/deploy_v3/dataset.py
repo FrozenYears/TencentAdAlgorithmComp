@@ -168,7 +168,7 @@ class PCVRParquetDataset(IterableDataset):
             row_group_range: ``(start, end)`` slice of Row Groups; ``None`` to
                 use all Row Groups.
             clip_vocab: if True, clip out-of-bound ids to 0; if False, raise.
-            is_training: if True, derive ``label`` from ``label_type == 2``;
+            is_training: if True, derive CTR/CVR/CTCVR labels from label_type;
                 if False, return an all-zeros label column.
         """
         super().__init__()
@@ -500,7 +500,6 @@ class PCVRParquetDataset(IterableDataset):
             use_len = min(raw_len, max_dim)
             padded[i, :use_len] = values[start:start + use_len]
 
-        np.nan_to_num(padded, copy=False, nan=0.0, posinf=0.0, neginf=0.0)
         return padded
 
     def _convert_batch(self, batch: "pa.RecordBatch") -> Dict[str, Any]:
@@ -510,10 +509,15 @@ class PCVRParquetDataset(IterableDataset):
         # ---- meta ----
         timestamps = batch.column(self._col_idx['timestamp']).to_numpy().astype(np.int64)
         if self.is_training:
-            labels = (batch.column(self._col_idx['label_type']).fill_null(0)
-                      .to_numpy(zero_copy_only=False).astype(np.int64) == 2).astype(np.int64)
+            label_type = (batch.column(self._col_idx['label_type']).fill_null(0)
+                          .to_numpy(zero_copy_only=False).astype(np.int64))
+            ctr_labels = (label_type >= 1).astype(np.float32)
+            cvr_labels = (label_type == 2).astype(np.float32)
+            ctcvr_labels = cvr_labels
         else:
-            labels = np.zeros(B, dtype=np.int64)
+            ctr_labels = np.zeros(B, dtype=np.float32)
+            cvr_labels = np.zeros(B, dtype=np.float32)
+            ctcvr_labels = np.zeros(B, dtype=np.float32)
         user_ids = batch.column(self._col_idx['user_id']).to_pylist()
 
         # ---- user_int: write into pre-allocated buffer ----
@@ -576,7 +580,10 @@ class PCVRParquetDataset(IterableDataset):
             'user_dense_feats': torch.from_numpy(user_dense.copy()),
             'item_int_feats': torch.from_numpy(item_int.copy()),
             'item_dense_feats': torch.zeros(B, 0, dtype=torch.float32),
-            'label': torch.from_numpy(labels),
+            'label': torch.from_numpy(ctcvr_labels),
+            'ctr_label': torch.from_numpy(ctr_labels),
+            'cvr_label': torch.from_numpy(cvr_labels),
+            'ctcvr_label': torch.from_numpy(ctcvr_labels),
             'timestamp': torch.from_numpy(timestamps),
             'user_id': user_ids,
             '_seq_domains': self.seq_domains,

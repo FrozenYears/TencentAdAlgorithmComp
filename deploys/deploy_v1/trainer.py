@@ -312,10 +312,9 @@ class PCVRHyFormerRankingTrainer:
         total_step = 0
 
         for epoch in range(1, self.num_epochs + 1):
-            train_pbar = tqdm(enumerate(self.train_loader), total=self._loader_len(self.train_loader),
+            train_pbar = tqdm(enumerate(self.train_loader), total=len(self.train_loader),
                               dynamic_ncols=True)
             loss_sum = 0.0
-            batch_count = 0
 
             self.dense_optimizer.zero_grad()
             if self.sparse_optimizer is not None:
@@ -324,13 +323,12 @@ class PCVRHyFormerRankingTrainer:
             for step, batch in train_pbar:
                 loss = self._train_step(batch)
                 total_step += 1
-                batch_count += 1
                 loss_sum += loss
 
                 if (step + 1) % self.gradient_accumulation_steps == 0:
                     self._optimizer_step()
 
-                if self.writer and (step + 1) % self.gradient_accumulation_steps == 0:
+                if self.writer:
                     self.writer.add_scalar('Loss/train', loss, total_step)
 
                 train_pbar.set_postfix({"loss": f"{loss:.4f}"})
@@ -354,11 +352,10 @@ class PCVRHyFormerRankingTrainer:
                         logging.info(f"Early stopping at step {total_step}")
                         return
 
-            if batch_count > 0 and batch_count % self.gradient_accumulation_steps != 0:
+            if len(self.train_loader) % self.gradient_accumulation_steps != 0:
                 self._optimizer_step()
 
-            avg_loss = loss_sum / max(batch_count, 1)
-            logging.info(f"Epoch {epoch}, Average Loss: {avg_loss}")
+            logging.info(f"Epoch {epoch}, Average Loss: {loss_sum / len(self.train_loader)}")
 
             val_auc, val_logloss = self.evaluate(epoch=epoch)
             self.model.train()
@@ -424,16 +421,6 @@ class PCVRHyFormerRankingTrainer:
         if self.sparse_optimizer is not None:
             self.sparse_optimizer.zero_grad()
 
-    @staticmethod
-    def _loader_len(loader: DataLoader) -> Optional[int]:
-        dataset = getattr(loader, 'dataset', None)
-        if dataset is not None:
-            try:
-                return len(dataset)
-            except TypeError:
-                return None
-        return None
-
     def _make_model_input(self, device_batch: Dict[str, Any]) -> ModelInput:
         """Construct a ``ModelInput`` NamedTuple from a device_batch dict."""
         seq_domains = device_batch['_seq_domains']
@@ -466,17 +453,11 @@ class PCVRHyFormerRankingTrainer:
 
         with torch.amp.autocast('cuda', enabled=self.use_amp):
             logits = self.model(model_input).squeeze(-1)
-
-        logits = torch.nan_to_num(logits.float(), nan=0.0, posinf=20.0, neginf=-20.0).clamp(-20.0, 20.0)
-        if self.loss_type == 'focal':
-            loss = sigmoid_focal_loss(logits, label.float(), alpha=self.focal_alpha, gamma=self.focal_gamma)
-        else:
-            loss = F.binary_cross_entropy_with_logits(logits, label.float())
-        loss = loss / self.gradient_accumulation_steps
-
-        if torch.isnan(loss) or torch.isinf(loss):
-            logging.warning("NaN/Inf loss detected, skipping this batch")
-            return 0.0
+            if self.loss_type == 'focal':
+                loss = sigmoid_focal_loss(logits, label, alpha=self.focal_alpha, gamma=self.focal_gamma)
+            else:
+                loss = F.binary_cross_entropy_with_logits(logits, label)
+            loss = loss / self.gradient_accumulation_steps
 
         if self.scaler is not None:
             self.scaler.scale(loss).backward()
@@ -493,10 +474,10 @@ class PCVRHyFormerRankingTrainer:
         """
         print("Start Evaluation (PCVRHyFormer) - validation")
         self.model.eval()
-        if epoch is None:
+        if not epoch:
             epoch = -1
 
-        pbar = tqdm(enumerate(self.valid_loader), total=self._loader_len(self.valid_loader))
+        pbar = tqdm(enumerate(self.valid_loader), total=len(self.valid_loader))
 
         all_logits_list = []
         all_labels_list = []

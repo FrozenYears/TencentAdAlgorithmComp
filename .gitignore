@@ -82,3 +82,24 @@ Thumbs.db
 .codenomad/
 
 index (4_24_2026 8：07：04 PM).html
+
+# External git clones (not real submodules)
+baseline/
+temp/deepctr-torch/
+temp/fuxictr/
+
+# Large data cache
+data/taac2026_cache/
+data/*.arrow
+
+# Platform doc (manually exported, large)
+Tencent Angel Machine Learning Platform User Guide.md
+
+# Playwright MCP screenshots
+.playwright-mcp/
+
+# CatBoost auto-generated training info
+src/catboost_info/
+
+# Reference dump from git history (not version-controlled)
+temp/reference_from_git/
