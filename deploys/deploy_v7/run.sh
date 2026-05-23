@@ -7,7 +7,7 @@
 #    output concat 喂给 classifier。
 # 2. Dense 参数 EMA (ema_decay=0.999, ema_start_step=2000): warmup 完后启动；
 #    evaluate / save 时使用 EMA 权重。Embedding 不做 EMA（Adagrad 已自适应）。
-# 3. Gradient accumulation = 2: effective batch = 512，更稳的梯度统计。
+# 3. Gradient accumulation = 4: effective batch = 512，更稳的梯度统计。
 # 4. 更长训练: num_epochs 15→20, patience 5→6
 # 5. 更深退火: warmup_steps 1500→2000, min_lr_ratio 0.02→0.01
 # 6. 缩回 seq_max_lens 给 DIN 让显存: 384/384/768/768 → 256/256/512/512
@@ -43,8 +43,8 @@ python3 -u "${SCRIPT_DIR}/train.py" \
     --dropout_rate 0.10 \
     --rank_mixer_mode full \
     --seq_max_lens "seq_a:256,seq_b:256,seq_c:512,seq_d:512" \
-    --batch_size 256 \
-    --gradient_accumulation_steps 2 \
+    --batch_size 128 \
+    --gradient_accumulation_steps 4 \
     --num_workers 4 \
     --buffer_batches 10 \
     --lr 2e-4 \
