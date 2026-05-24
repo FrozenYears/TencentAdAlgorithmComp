@@ -641,10 +641,11 @@ class PCVRHyFormerRankingTrainer:
                 else:
                     cvr_loss = torch.zeros((), device=cvr_logits.device)
 
-                p_ctr = torch.sigmoid(ctr_logits)
-                p_cvr = torch.sigmoid(cvr_logits)
-                p_ctcvr = (p_ctr * p_cvr).clamp(min=1e-7, max=1.0 - 1e-7)
-                ctcvr_loss = F.binary_cross_entropy(p_ctcvr, cvr_label_s)
+                log_ctr = F.logsigmoid(ctr_logits.float())
+                log_cvr = F.logsigmoid(cvr_logits.float())
+                ctcvr_logits = log_ctr + log_cvr
+                ctcvr_loss = F.binary_cross_entropy_with_logits(
+                    ctcvr_logits, cvr_label_s.float())
 
                 loss = (self.ctr_loss_weight * ctr_loss
                         + self.cvr_loss_weight * cvr_loss
