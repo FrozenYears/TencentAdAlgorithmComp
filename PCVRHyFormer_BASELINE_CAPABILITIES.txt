@@ -1,0 +1,70 @@
+# PCVRHyFormer Complete Capabilities Analysis
+
+## EXECUTIVE SUMMARY
+The baseline contains a sophisticated hybrid transformer for CVR prediction with:
+- Multi-sequence processing with per-domain attention
+- Dual NS tokenizers (group-based or RankMixer)
+- Optional RoPE positional embeddings
+- Three sequence encoder variants (SwiGLU, Transformer, LongerEncoder)
+- Dual optimizer strategy (Adagrad for sparse, AdamW for dense)
+- Advanced training: Focal Loss, early stopping, sparse re-initialization
+
+## MODEL PARAMETERS (19 total)
+d_model=64, emb_dim=64, num_queries=1, num_hyformer_blocks=2, num_heads=4,
+seq_encoder_type=transformer, hidden_mult=4, dropout_rate=0.01,
+seq_top_k=50, seq_causal=False, action_num=1, num_time_buckets=65,
+rank_mixer_mode=full, use_rope=False, rope_base=10000.0,
+emb_skip_threshold=0, seq_id_threshold=10000,
+ns_tokenizer_type=rankmixer, user_ns_tokens=0, item_ns_tokens=0
+
+## TRAINING PARAMETERS (12 total)
+loss_type=bce, focal_alpha=0.1, focal_gamma=2.0,
+lr=1e-4, sparse_lr=0.05, sparse_weight_decay=0.0,
+num_epochs=999, patience=5, eval_every_n_steps=0,
+reinit_sparse_after_epoch=1, reinit_cardinality_threshold=0
+
+## UNDERUTILIZED FEATURES
+1. RoPE (use_rope=True) - modern positional encoding
+2. LongerEncoder (seq_encoder_type=longer) - O(L*top_k) vs O(L^2)
+3. Focal Loss (loss_type=focal) - better for imbalanced data
+4. Sparse re-init (reinit_cardinality_threshold > 0) - cold restart
+5. Step-level validation (eval_every_n_steps > 0)
+6. Embedding filtering (emb_skip_threshold > 0) - save memory
+7. ID extra dropout (seq_id_threshold) - reduce sparse feature overfitting
+8. SwiGLU encoder (seq_encoder_type=swiglu) - fast feedforward
+9. Multiple query tokens (num_queries > 1)
+10. Deeper blocks (num_hyformer_blocks > 2)
+11. Causal masking (seq_causal=True)
+12. Time bucketing (num_time_buckets=65)
+13. Flexible NS tokens (user/item_ns_tokens tuning)
+
+## KEY COMPONENTS
+
+### Attention: Sigmoid Gating
+output = attn_out * sigmoid(W_g(query)) + residual
+
+### Token Mixing: Parameter-Free Rewiring
+(B, T, D) -> (B, T, T, d_sub) -> transpose -> (B, T, D)
+
+### NS Tokenizers
+- GroupNSTokenizer: one per group
+- RankMixerNSTokenizer: flexible count via chunking
+
+### LongerEncoder Compression
+- L > top_k: cross-attention with gathered Q-side RoPE
+- L <= top_k: self-attention with optional causal mask
+
+### Dual Optimizer
+- Sparse: Adagrad for embeddings (lr=0.05)
+- Dense: AdamW for others (lr=1e-4)
+
+### Sparse Re-initialization
+Per epoch: snapshot Adagrad -> reinit high-cardinality -> rebuild -> restore low-cardinality state
+
+## HIDDEN GEMS
+- Query-specific RoPE gathering in cross-attention
+- Sigmoid gating with zeros/ones initialization
+- Fused sequence padding with pre-allocated buffers
+- Dual dropout: 2x for ID features, 1x for others
+- Post-LN after residual in RankMixer (stabilizes blocks)
+

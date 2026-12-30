@@ -168,7 +168,7 @@ class PCVRParquetDataset(IterableDataset):
             row_group_range: ``(start, end)`` slice of Row Groups; ``None`` to
                 use all Row Groups.
             clip_vocab: if True, clip out-of-bound ids to 0; if False, raise.
-            is_training: if True, derive CTR/CVR/CTCVR labels from label_type;
+            is_training: if True, derive ``label`` from ``label_type == 2``;
                 if False, return an all-zeros label column.
         """
         super().__init__()
@@ -509,15 +509,10 @@ class PCVRParquetDataset(IterableDataset):
         # ---- meta ----
         timestamps = batch.column(self._col_idx['timestamp']).to_numpy().astype(np.int64)
         if self.is_training:
-            label_type = (batch.column(self._col_idx['label_type']).fill_null(0)
-                          .to_numpy(zero_copy_only=False).astype(np.int64))
-            ctr_labels = (label_type >= 1).astype(np.float32)
-            cvr_labels = (label_type == 2).astype(np.float32)
-            ctcvr_labels = cvr_labels
+            labels = (batch.column(self._col_idx['label_type']).fill_null(0)
+                      .to_numpy(zero_copy_only=False).astype(np.int64) == 2).astype(np.int64)
         else:
-            ctr_labels = np.zeros(B, dtype=np.float32)
-            cvr_labels = np.zeros(B, dtype=np.float32)
-            ctcvr_labels = np.zeros(B, dtype=np.float32)
+            labels = np.zeros(B, dtype=np.int64)
         user_ids = batch.column(self._col_idx['user_id']).to_pylist()
 
         # ---- user_int: write into pre-allocated buffer ----
@@ -580,10 +575,7 @@ class PCVRParquetDataset(IterableDataset):
             'user_dense_feats': torch.from_numpy(user_dense.copy()),
             'item_int_feats': torch.from_numpy(item_int.copy()),
             'item_dense_feats': torch.zeros(B, 0, dtype=torch.float32),
-            'label': torch.from_numpy(ctcvr_labels),
-            'ctr_label': torch.from_numpy(ctr_labels),
-            'cvr_label': torch.from_numpy(cvr_labels),
-            'ctcvr_label': torch.from_numpy(ctcvr_labels),
+            'label': torch.from_numpy(labels),
             'timestamp': torch.from_numpy(timestamps),
             'user_id': user_ids,
             '_seq_domains': self.seq_domains,
@@ -714,7 +706,11 @@ def get_pcvr_data(
             rg_info.append((f, i, pf.metadata.row_group(i).num_rows))
     total_rgs = len(rg_info)
 
-    n_valid_rgs = max(1, int(total_rgs * valid_ratio))
+    n_valid_rgs = int(total_rgs * valid_ratio)
+    if valid_ratio > 0 and total_rgs > 1:
+        n_valid_rgs = max(1, n_valid_rgs)
+    if total_rgs > 1:
+        n_valid_rgs = min(n_valid_rgs, total_rgs - 1)
     n_train_rgs = total_rgs - n_valid_rgs
 
     # train_ratio: use only the first N% of the training Row Groups.
